@@ -193,6 +193,23 @@ def top_n_transactions(
     return sorted(transactions, key=lambda t: (-float(t["spend"]), t.get("date", "")))[:n]
 
 
+def large_expenses(
+    transactions: List[Dict[str, str]], threshold: float = 1000.0
+) -> List[Dict[str, str]]:
+    """
+    Flag and return transactions whose spend is over `threshold`.
+
+    Args:
+        transactions: Valid transactions with positive spend in `transaction["spend"]`.
+        threshold: Spend threshold above which a transaction is considered "large".
+
+    Returns:
+        Matching transactions sorted by spend descending.
+    """
+    matches = [t for t in transactions if float(t["spend"]) > threshold]
+    return sorted(matches, key=lambda t: (-float(t["spend"]), t.get("date", "")))
+
+
 def print_summary(
     transactions: List[Dict[str, str]],
     skipped_rows: int,
@@ -210,6 +227,7 @@ def print_summary(
     """
     total_spend = sum(float(t["spend"]) for t in transactions)
     avg_per_day = average_spend_per_day(transactions)
+    large_rows = large_expenses(transactions, threshold=1000.0)
 
     title = "PERSONAL FINANCE TRACKER"
     width = max(29, len(title) + 8)
@@ -244,6 +262,17 @@ def print_summary(
             category = t.get("category", "").strip() or "Uncategorized"
             spend = float(t["spend"])
             # Keep it compact like the example, but retain date/category for context.
+            print(f"  {i}. {desc:<22} {format_amount(spend)}  ({date}, {category})")
+
+    print("\n🚨 Large Expenses (over ₹1,000):")
+    if not large_rows:
+        print("No large expenses found.")
+    else:
+        for i, t in enumerate(large_rows, start=1):
+            date = t.get("date", "").strip() or "N/A"
+            desc = t.get("description", "").strip() or "N/A"
+            category = t.get("category", "").strip() or "Uncategorized"
+            spend = float(t["spend"])
             print(f"  {i}. {desc:<22} {format_amount(spend)}  ({date}, {category})")
 
 
