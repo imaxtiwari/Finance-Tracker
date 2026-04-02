@@ -14,6 +14,7 @@ Notes:
 from __future__ import annotations
 
 import csv
+from datetime import date, datetime
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
@@ -45,6 +46,23 @@ def parse_positive_spend(raw_amount: Optional[str]) -> Optional[float]:
         return None
     # Per spec, expenses are negative numbers; convert to positive spend.
     return abs(value)
+
+
+def parse_iso_date(raw_date: Optional[str]) -> Optional[date]:
+    """
+    Parse a CSV `date` field in ISO format (YYYY-MM-DD).
+
+    Returns None if missing/invalid.
+    """
+    if raw_date is None:
+        return None
+    raw_date = raw_date.strip()
+    if not raw_date:
+        return None
+    try:
+        return datetime.strptime(raw_date, "%Y-%m-%d").date()
+    except ValueError:
+        return None
 
 
 def read_transactions(csv_path: Path) -> Tuple[List[Dict[str, str]], int]:
@@ -139,6 +157,25 @@ def sort_categories_desc(totals: Dict[str, float]) -> List[Tuple[str, float]]:
     return sorted(totals.items(), key=lambda kv: (-kv[1], kv[0].lower()))
 
 
+def average_spend_per_day(transactions: List[Dict[str, str]]) -> Optional[float]:
+    """
+    Compute average spend per day based on the `date` column.
+
+    The spend is first grouped by calendar date, then averaged across the
+    set of dates present in the data (i.e., days with at least one transaction).
+    """
+    totals_by_day: Dict[date, float] = {}
+    for t in transactions:
+        d = parse_iso_date(t.get("date"))
+        if d is None:
+            continue
+        totals_by_day[d] = totals_by_day.get(d, 0.0) + float(t["spend"])
+
+    if not totals_by_day:
+        return None
+    return sum(totals_by_day.values()) / len(totals_by_day)
+
+
 def top_n_transactions(
     transactions: List[Dict[str, str]], n: int = 5
 ) -> List[Dict[str, str]]:
@@ -171,6 +208,7 @@ def print_summary(
         top_transactions_rows: Top-N transactions sorted for display.
     """
     total_spend = sum(float(t["spend"]) for t in transactions)
+    avg_per_day = average_spend_per_day(transactions)
 
     title = "PERSONAL FINANCE TRACKER"
     width = max(29, len(title) + 8)
@@ -180,6 +218,10 @@ def print_summary(
 
     print()
     print(f"💰 Total Spend: {format_amount(total_spend)}")
+    if avg_per_day is not None:
+        print(f"📅 Avg Spend/Day: {format_amount(avg_per_day)}")
+    else:
+        print("📅 Avg Spend/Day: N/A (no valid dates found)")
     if skipped_rows:
         print(f"(Skipped rows with missing/invalid amount: {skipped_rows})")
 
