@@ -1,7 +1,7 @@
 """
 Personal Finance Tracker (CLI)
 
-Reads `sample_data.csv` from the same folder and prints:
+Reads a CSV file and prints:
 1) Total spend
 2) Spend grouped by category (sorted high-to-low)
 3) Top 5 biggest individual transactions
@@ -13,13 +13,14 @@ Notes:
 
 from __future__ import annotations
 
+import argparse
 import csv
 from datetime import date, datetime
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 
-def get_csv_path() -> Path:
+def get_default_csv_path() -> Path:
     """Return the absolute path to `sample_data.csv` next to this script."""
     return Path(__file__).resolve().parent / "sample_data.csv"
 
@@ -246,14 +247,30 @@ def print_summary(
             print(f"  {i}. {desc:<22} {format_amount(spend)}  ({date}, {category})")
 
 
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Personal Finance Tracker (CLI)")
+    parser.add_argument(
+        "csv",
+        nargs="?",
+        default=None,
+        help="CSV filename/path. Defaults to sample_data.csv next to this script.",
+    )
+    return parser.parse_args()
+
+
 def main() -> None:
     """Entry point: load CSV, compute totals, and print the summary."""
-    csv_path = get_csv_path()
+    args = parse_args()
+    csv_path = (
+        Path(args.csv).expanduser()
+        if args.csv
+        else get_default_csv_path()
+    )
 
     if not csv_path.exists():
         print(
-            "Error: `sample_data.csv` was not found in the same folder as `main.py`.\n"
-            f"Expected path: {csv_path}"
+            "Error: CSV file not found.\n"
+            f"Provided/expected path: {csv_path}"
         )
         return
 
